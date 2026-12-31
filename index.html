@@ -1,31 +1,57 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>大津線スタフ</title>
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}
-body{display:flex;flex-direction:column;background:#15181b;color:#fff;font-family:sans-serif;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
-header,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0}
-select,input,button{font:inherit;font-size:16px;background:#30363c;color:#fff;border:0;border-radius:6px;padding:10px 14px}
-input{width:9em}button:disabled{opacity:.35}#clock{margin-left:auto;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
-main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-img{max-width:100%;max-height:100%;background:#fff;padding:6px}
-footer button{flex:1}
+body{display:flex;flex-direction:column;gap:6px;background:#f3efe9;color:#222;font-family:sans-serif;padding:max(6px,env(safe-area-inset-top)) 8px max(6px,env(safe-area-inset-bottom))}
+nav,footer{display:flex;gap:8px;align-items:center}
+select,input,button{font:inherit;font-size:16px;background:#fff;border:1px solid #aaa;border-radius:8px;padding:7px 12px;color:#222}
+input{width:7.5em;margin-right:auto}button:disabled{opacity:.35}#now{background:#c3263b;color:#fff;border:0}
+header{display:grid;grid-template-columns:.6fr 1fr 1.3fr 1fr;border:2px solid #555;background:#fff;text-align:center;font-variant-numeric:tabular-nums}
+header>div{padding:4px;border-left:1px solid #999;display:flex;flex-direction:column;justify-content:center}header>div:first-child{border:0}
+small{font-size:12px;color:#666}b{font-size:clamp(20px,5vw,34px);white-space:nowrap}
+#hm{font-size:18px}#sec{font-size:clamp(38px,9vw,60px);line-height:1}
+main{flex:1;min-height:0;position:relative}
+img,#none{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#none{display:flex;align-items:center;justify-content:center}[hidden]{display:none!important}
+footer button{flex:1}footer span{flex:1.4;text-align:center}footer span b{font-size:22px}
 </style></head><body>
-<header><select id="dia" aria-label="ダイヤ名"></select><input id="no" placeholder="列車番号" aria-label="列車番号"><span id="clock"></span></header>
+<nav><select id="dia" aria-label="ダイヤ名"></select><input id="no" placeholder="列車番号" aria-label="列車番号を検索"><button id="now">現在のスタフ</button></nav>
+<header>
+<div><small>運用番号</small><b id="op"></b></div>
+<div><small id="dn"></small><b id="tr"></b><small>列車</small></div>
+<div><small>次の時刻</small><b id="st"></b><span id="dep"></span></div>
+<div><span id="hm"></span><b id="sec"></b></div>
+</header>
 <main><img id="img" alt=""><p id="none" hidden>画像なし</p></main>
-<footer><button id="prev">前のスタフ</button><button id="next">次のスタフ</button></footer>
+<footer><button id="prev">前のスタフ</button><span><small>次列番</small> <b id="nt"></b></span><button id="next">次のスタフ</button></footer>
 <script src="list.js"></script>
 <script>
-const $=id=>document.getElementById(id);let i=0;
+const $=id=>document.getElementById(id),p=n=>String(n).padStart(2,'0'),fmt=s=>`${s/3600|0}:${p(s/60%60|0)}:${p(s%60)}`;
+const T=STAFF.flatMap((s,k)=>s.trains.map(no=>({no,k,dia:s.dia,stops:s.stops[no]||[]})));
+const time=()=>{const d=new Date;return d.getHours()*3600+d.getMinutes()*60+d.getSeconds()};
+let i=0,pick=null,auto=true;
 [...new Set(STAFF.map(s=>s.dia))].forEach(d=>$('dia').add(new Option(d,d)));
-function show(k){const s=STAFF[k];i=k;
-  $('img').hidden=!s;$('none').hidden=!!s;
-  if(s){$('img').src=s.img;$('img').alt='第'+s.trains.join('・')+'列車';$('dia').value=s.dia}
+const current=()=>T.findIndex(x=>x.dia===$('dia').value&&x.stops.some(s=>s[1]>=time()));
+function show(k){i=k;const s=STAFF[k];
+  $('none').hidden=!!s;$('img').hidden=!s;if(s)$('img').src=s.img;
   $('prev').disabled=!STAFF[k-1]||STAFF[k-1].dia!==s?.dia;
-  $('next').disabled=!STAFF[k+1]||STAFF[k+1].dia!==s?.dia}
-function search(){const q=$('no').value.trim().normalize('NFKC').toUpperCase();
-  show(STAFF.findIndex(s=>s.dia===$('dia').value&&(!q||s.trains.includes(q))))}
-$('no').oninput=search;$('dia').onchange=search;
+  $('next').disabled=!STAFF[k+1]||STAFF[k+1].dia!==s?.dia;tick()}
+function tick(){const t=time(),c=current();
+  $('hm').textContent=`${t/3600|0}:${p(t/60%60|0)}`;$('sec').textContent=p(t%60);
+  if(auto&&c>=0&&T[c].k!==i)return show(T[c].k);
+  const here=T.filter(x=>x.k===i);
+  const x=here.find(y=>y.no===pick)||here.find(y=>y.stops.some(s=>s[1]>=t))||here[0];
+  const n=x?.stops.find(s=>s[1]>=t),nx=T[T.indexOf(x)+1];
+  $('op').textContent=STAFF[i]?.op||'―';
+  $('dn').textContent=x?.dia||'';$('tr').textContent=x?.no||'―';
+  $('st').textContent=n?n[0]:x?.stops.length?'運転終了':'―';
+  $('dep').textContent=n?`${fmt(n[1])}（あと${(n[1]-t)/60|0}分${p((n[1]-t)%60)}秒）`:'';
+  $('nt').textContent=x&&nx?.dia===x.dia?nx.no:'―'}
+const go=k=>{auto=false;pick=null;show(k)};
+$('no').oninput=()=>{const q=$('no').value.trim().normalize('NFKC').toUpperCase();if(!q)return;
+  const x=T.find(y=>y.dia===$('dia').value&&y.no===q);auto=false;pick=q;show(x?x.k:-1)};
+$('dia').onchange=()=>go(STAFF.findIndex(s=>s.dia===$('dia').value));
+$('now').onclick=()=>{auto=true;pick=null;$('no').value='';tick()};
+$('prev').onclick=()=>go(i-1);$('next').onclick=()=>go(i+1);
 $('img').onerror=()=>{$('img').hidden=true;$('none').hidden=false};
-$('prev').onclick=()=>show(i-1);$('next').onclick=()=>show(i+1);
-setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString('ja-JP'),500);
-show(0);
+show(0);setInterval(tick,500);
 </script></body></html>
