@@ -13,7 +13,10 @@ main{flex:1;min-height:0;position:relative}
 img,#none{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #none{display:flex;align-items:center;justify-content:center}[hidden]{display:none!important}
 footer button{flex:1}footer span{flex:1.4;text-align:center}footer span b{font-size:22px}
+#rot{display:none;position:fixed;inset:0;z-index:9;background:#15181b;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:26px;line-height:2;padding:20px}
+@media (orientation:landscape) and (pointer:coarse){#rot{display:flex}}
 </style></head><body>
+<div id="rot">画面を縦にし、使用してください</div>
 <nav><select id="dia" aria-label="ダイヤ名"></select><input id="no" placeholder="列車番号" aria-label="列車番号を検索"><button id="now">現在のスタフ</button></nav>
 <header>
 <div><small>運用番号</small><b id="op"></b></div>
@@ -52,6 +55,6 @@ $('no').oninput=()=>{const q=$('no').value.trim().normalize('NFKC').toUpperCase(
 $('dia').onchange=()=>go(STAFF.findIndex(s=>s.dia===$('dia').value));
 $('now').onclick=()=>{auto=true;pick=null;$('no').value='';tick()};
 $('prev').onclick=()=>go(i-1);$('next').onclick=()=>go(i+1);
-$('img').onerror=()=>{$('img').hidden=true;$('none').hidden=false};
+$('img').onerror=()=>{const u=$('img').getAttribute('src');if(u.startsWith('images/')){$('img').src=u.slice(7);return}$('img').hidden=true;$('none').hidden=false};
 show(0);setInterval(tick,500);
 </script></body></html>
